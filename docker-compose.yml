@@ -44,7 +44,7 @@ services:
       - gunicorn
       - main_config.wsgi:application
       - --bind
-      - 127.0.0.1:8000
+      - 127.0.0.1:8002
       - --workers
       - "1"
       - --threads
