@@ -1,0 +1,78 @@
+services:
+
+  database:
+    image: pgvector/pgvector:1.0.0-pg19
+    container_name: documind-db
+    restart: unless-stopped
+
+    network_mode: host
+
+    environment:
+      POSTGRES_DB: ${DB_NAME:?DB_NAME required}
+      POSTGRES_USER: ${DB_USER:?DB_USER required}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
+
+    command:
+      - postgres
+      - -c
+      - listen_addresses=127.0.0.1
+      - -c
+      - port=5434
+
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5434 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+  backend:
+    build: ./backend
+    container_name: documind-backend
+    restart: unless-stopped
+
+    network_mode: host
+
+    env_file:
+      - .env
+
+    command:
+      - gunicorn
+      - main_config.wsgi:application
+      - --bind
+      - 127.0.0.1:8000
+      - --workers
+      - "1"
+      - --threads
+      - "2"
+      - --timeout
+      - "600"
+
+    depends_on:
+      database:
+        condition: service_healthy
+
+    volumes:
+      - media_data:/app/media
+      - static_data:/app/staticfiles
+
+
+  frontend:
+    build: ./frontend
+    container_name: documind-frontend
+    restart: unless-stopped
+
+    network_mode: host
+
+    depends_on:
+      - backend
+
+
+volumes:
+  postgres_data:
+  media_data:
+  static_data:
